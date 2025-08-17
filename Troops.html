@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Troop Splitter</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 30px; }
+    table { border-collapse: collapse; margin-bottom: 20px; }
+    th, td { border: 1px solid #ccc; padding: 8px; text-align: center; }
+    .slider-container { display: flex; align-items: center; margin-bottom: 10px; }
+    .slider-label { width: 100px; }
+    .output { margin-top: 20px; }
+    input[type="number"] { width: 70px; }
+  </style>
+</head>
+<body>
+  <h2>Troop Splitter</h2>
+  <form id="troopForm">
+    <table>
+      <tr>
+        <th></th>
+        <th>T10</th>
+        <th>T9</th>
+        <th>T8</th>
+        <th>T7</th>
+      </tr>
+      <tr>
+        <td>Infantry</td>
+  <td><input type="number" min="0" value="0" id="inf_t10"></td>
+  <td><input type="number" min="0" value="0" id="inf_t9"></td>
+  <td><input type="number" min="0" value="0" id="inf_t8"></td>
+  <td><input type="number" min="0" value="0" id="inf_t7"></td>
+      </tr>
+      <tr>
+        <td>Cavalry</td>
+  <td><input type="number" min="0" value="0" id="cav_t10"></td>
+  <td><input type="number" min="0" value="0" id="cav_t9"></td>
+  <td><input type="number" min="0" value="0" id="cav_t8"></td>
+  <td><input type="number" min="0" value="0" id="cav_t7"></td>
+      </tr>
+      <tr>
+        <td>Archers</td>
+  <td><input type="number" min="0" value="0" id="arc_t10"></td>
+  <td><input type="number" min="0" value="0" id="arc_t9"></td>
+  <td><input type="number" min="0" value="0" id="arc_t8"></td>
+  <td><input type="number" min="0" value="0" id="arc_t7"></td>
+      </tr>
+    </table>
+    <label>
+      Number of groups:
+      <input type="number" min="1" value="1" id="groupCount">
+    </label>
+    <h3>Adjust Ratios</h3>
+    <div class="slider-container">
+  <span class="slider-label">Infantry</span>
+    <input type="number" min="0" max="100" value="33" id="infRatio">%
+  <span id="infRatioLabel">33%</span>
+    </div>
+    <div class="slider-container">
+  <span class="slider-label">Cavalry</span>
+    <input type="number" min="0" max="100" value="33" id="cavRatio">%
+  <span id="cavRatioLabel">33%</span>
+    </div>
+    <div class="slider-container">
+  <span class="slider-label">Archers</span>
+    <input type="number" min="0" max="100" value="34" id="arcRatio">%
+  <span id="arcRatioLabel">34%</span>
+    </div>
+    <button type="button" onclick="splitTroops()">Split Troops</button>
+  </form>
+  <div class="output" id="output"></div>
+
+  <script>
+  // Removed stray/unused function autoNormalizeRatios()
+    function updateRatioLabelsFromRaw() {
+      let inf = parseInt(document.getElementById('infRatio').value) || 0;
+      let cav = parseInt(document.getElementById('cavRatio').value) || 0;
+      let arc = parseInt(document.getElementById('arcRatio').value) || 0;
+      let total = inf + cav + arc;
+      if (total === 0) {
+        document.getElementById('infRatioLabel').textContent = '0%';
+        document.getElementById('cavRatioLabel').textContent = '0%';
+        document.getElementById('arcRatioLabel').textContent = '0%';
+        return;
+      }
+      let normInf = Math.round((inf / total) * 100);
+      let normCav = Math.round((cav / total) * 100);
+      let normArc = 100 - normInf - normCav;
+      document.getElementById('infRatioLabel').textContent = normInf + '%';
+      document.getElementById('cavRatioLabel').textContent = normCav + '%';
+      document.getElementById('arcRatioLabel').textContent = normArc + '%';
+    }
+    // Update labels on input
+    document.getElementById('infRatio').addEventListener('input', updateRatioLabelsFromRaw);
+    document.getElementById('cavRatio').addEventListener('input', updateRatioLabelsFromRaw);
+    document.getElementById('arcRatio').addEventListener('input', updateRatioLabelsFromRaw);
+    updateRatioLabelsFromRaw();
+
+  window.splitTroops = function splitTroops() {
+      // Get troop numbers
+      const types = ['inf', 'cav', 'arc'];
+      const tiers = ['t10', 't9', 't8', 't7'];
+      let troops = {};
+      types.forEach(type => {
+        troops[type] = {};
+        tiers.forEach(tier => {
+          troops[type][tier] = parseInt(document.getElementById(`${type}_${tier}`).value) || 0;
+        });
+      });
+
+      // Get group count
+      const groupCount = Math.max(1, parseInt(document.getElementById('groupCount').value) || 1);
+
+      // Get ratios
+      let infRatio = parseInt(document.getElementById('infRatio').value) || 0;
+      let cavRatio = parseInt(document.getElementById('cavRatio').value) || 0;
+      let arcRatio = parseInt(document.getElementById('arcRatio').value) || 0;
+      let total = infRatio + cavRatio + arcRatio;
+      // Only update the labels for UI feedback, do not overwrite the input fields
+      let normInf = total > 0 ? Math.round((infRatio / total) * 100) : 0;
+      let normCav = total > 0 ? Math.round((cavRatio / total) * 100) : 0;
+      let normArc = total > 0 ? 100 - normInf - normCav : 0;
+      document.getElementById('infRatioLabel').textContent = normInf + '%';
+      document.getElementById('cavRatioLabel').textContent = normCav + '%';
+      document.getElementById('arcRatioLabel').textContent = normArc + '%';
+      // Use the user's raw input ratios for calculation
+      let rawRatios = { inf: infRatio, cav: cavRatio, arc: arcRatio };
+      let activeTypes = types.filter(type => rawRatios[type] > 0);
+      let totalRatio = activeTypes.reduce((sum, type) => sum + rawRatios[type], 0);
+      if (totalRatio === 0) {
+        rawRatios = { inf: 1, cav: 1, arc: 1 };
+        activeTypes = types.slice();
+        totalRatio = 3;
+      }
+      let ratios = {};
+      types.forEach(type => {
+        ratios[type] = activeTypes.includes(type) ? rawRatios[type] / totalRatio : 0;
+      });
+
+      // Find the type with the highest ratio
+      let maxType = activeTypes[0];
+      let maxRatio = 0;
+      activeTypes.forEach(type => {
+        if (ratios[type] > maxRatio) {
+          maxRatio = ratios[type];
+          maxType = type;
+        }
+      });
+      // Calculate the max possible group size based on the highest ratio type
+      let maxAvailable = tiers.reduce((sum, tier) => sum + troops[maxType][tier], 0);
+      let groupTotal = maxRatio > 0 ? Math.floor(maxAvailable / maxRatio) : 0;
+
+      // For each type, compute the number to allocate using the ratio, capped at available
+      let idealType = {};
+      types.forEach(type => {
+        let have = tiers.reduce((sum, tier) => sum + troops[type][tier], 0);
+        let want = Math.round(groupTotal * ratios[type]);
+        idealType[type] = Math.min(want, have);
+      });
+
+      // 3. For each type, fill the ideal group from highest tier down, never exceeding available
+      let idealGroup = {};
+      let available = {};
+      types.forEach(type => {
+        available[type] = tiers.map(tier => troops[type][tier]);
+        idealGroup[type] = {};
+        let left = idealType[type];
+        for (let i = 0; i < tiers.length; i++) {
+          let take = Math.min(available[type][i], left);
+          idealGroup[type][tiers[i]] = take;
+          left -= take;
+        }
+      });
+
+      // 4. Evenly split the ideal group over the requested number of groups
+      let groupDetails = [];
+      // For each type and tier, build an array of counts to distribute
+      let splitArrays = {};
+      types.forEach(type => {
+        splitArrays[type] = {};
+        tiers.forEach(tier => {
+          let arr = Array(groupCount).fill(0);
+          let total = idealGroup[type][tier];
+          for (let i = 0; i < total; i++) {
+            arr[i % groupCount]++;
+          }
+          splitArrays[type][tier] = arr;
+        });
+      });
+      for (let g = 0; g < groupCount; g++) {
+        let group = {};
+        types.forEach(type => {
+          group[type] = {};
+          tiers.forEach(tier => {
+            group[type][tier] = splitArrays[type][tier][g];
+          });
+        });
+        groupDetails.push(group);
+      }
+
+      // Output the result
+      let html = '<h3>Groups</h3>';
+  html += '<table><tr><th>Group</th><th>Type</th><th>T10</th><th>T9</th><th>T8</th><th>T7</th><th style="background:#ffe066">Total</th></tr>';
+      groupDetails.forEach((group, i) => {
+        let groupTotal = 0;
+        types.forEach(type => {
+          let rowTotal = tiers.reduce((sum, tier) => sum + (rawRatios[type] > 0 ? group[type][tier] : 0), 0);
+          groupTotal += rowTotal;
+          html += `<tr${type === 'inf' ? ` style="background:#f9f9f9"` : ''}><td>${type === 'inf' ? (i + 1) : ''}</td><td>${type.charAt(0).toUpperCase() + type.slice(1)}</td>`;
+          tiers.forEach(tier => {
+            html += `<td>${rawRatios[type] > 0 ? group[type][tier] : 0}</td>`;
+          });
+          html += `<td style="background:#ffe066;font-weight:bold;">${rowTotal}</td></tr>`;
+        });
+        // Add a summary row for the group total
+        html += `<tr><td colspan="7" style="background:#ffd700;font-weight:bold;text-align:right;">Total troops in group ${i+1}: ${groupTotal}</td></tr>`;
+      });
+      html += '</table>';
+      document.getElementById('output').innerHTML = html;
+  }
+  </script>
+</body>
+</html>
